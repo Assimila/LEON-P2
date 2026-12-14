@@ -4,7 +4,6 @@ for inclusion in the ESA Project Results Repository (PRR).
 """
 
 import datetime
-import math
 import os
 import re
 import shutil
@@ -264,31 +263,10 @@ def check_cog(path: Path) -> None:
         print(f"> WARNING: {warning}")
 
 
-def spatial_resolution_meters(dataset: rio.DatasetReader) -> float:
-    """Get the spatial resolution in meters from a rasterio dataset.
-
-    Geographic rasters are converted at the dataset's mid-latitude.
-    """
-    crs = dataset.crs
-    if crs is None:
-        raise ValueError("raster has no CRS")
-    if dataset.transform.b != 0 or dataset.transform.d != 0:
-        raise ValueError("grid is rotated or sheared")
-    x_res, y_res = dataset.res
-    if crs.is_projected:
-        _unit, metres_per_unit = crs.linear_units_factor
-        return (abs(x_res) + abs(y_res)) / 2 * metres_per_unit
-    if not crs.is_geographic:
-        raise ValueError(f"unsupported CRS {crs}")
-    mid_lat = (dataset.bounds.bottom + dataset.bounds.top) / 2
-    metres_east = abs(x_res) * 111_320 * math.cos(math.radians(mid_lat))
-    metres_north = abs(y_res) * 111_132.92
-    return (metres_east + metres_north) / 2
-
-
 def build_item(
     tile: Tile,
     band_names: list[str],
+    spatial_resolution: int,
     classes: list[Classification] | None = None,
 ) -> pystac.Item:
     relative = quote(tile.path.relative_to(DATA_DIR).as_posix(), safe="/")
@@ -311,7 +289,6 @@ def build_item(
             with_raster=True,
             with_eo=False,
         )
-        spatial_resolution = spatial_resolution_meters(dataset)
 
     item = utils.migrate_stac_item.migrate_stac_item(item)
 
@@ -354,6 +331,7 @@ def build_collection(
     collection_id: str,
     collection_title: str,
     band_names: list[str],
+    spatial_resolution: int,
     osc_variables: list[str],
     cf_parameter: list[utils.cf_ext.CFObject],
     tiles: list[Tile],
@@ -432,7 +410,12 @@ def build_collection(
     for tile in tiles:
         print(f"processing {tile.path}")
         check_cog(tile.path)
-        item = build_item(tile, band_names=band_names, classes=classes)
+        item = build_item(
+            tile,
+            band_names=band_names,
+            spatial_resolution=spatial_resolution,
+            classes=classes,
+        )
         collection.add_item(item)
 
     collection.update_extent_from_items()
@@ -481,6 +464,7 @@ def main() -> None:
         collection_id="land-cover",
         collection_title="Bias-corrected land cover",
         band_names=["land_cover"],
+        spatial_resolution=10,
         osc_variables=["Land cover"],
         cf_parameter=LAND_COVER_CF,
         tiles=land_cover_tiles(),
@@ -493,6 +477,7 @@ def main() -> None:
         collection_id="agb",
         collection_title="Above-ground biomass",
         band_names=["AGB", "AGB_SD"],
+        spatial_resolution=100,
         osc_variables=["Above-ground biomass"],
         cf_parameter=AGB_CF,
         tiles=agb_tiles(),
@@ -504,6 +489,7 @@ def main() -> None:
         collection_id="fire",
         collection_title="Fire occurrence",
         band_names=["burned"],
+        spatial_resolution=500,
         osc_variables=["Fire occurrence"],
         cf_parameter=FIRE_CF,
         tiles=fire_tiles(),
@@ -516,6 +502,7 @@ def main() -> None:
         collection_id="BII",
         collection_title="Biodiversity Intactness Index (BII)",
         band_names=["BII"],
+        spatial_resolution=100,
         osc_variables=["Biodiversity intactness index"],
         cf_parameter=BII_CF,
         tiles=bii_tiles(),
