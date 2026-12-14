@@ -57,7 +57,7 @@ OSC_MISSIONS = [
     "sentinel-2",  # WorldCover; Global Oil Palm year of planting
     "alos",  # ESA CCI Biomass
     "terra",  # MODIS MCD64A1 burned area
-    "aqua-eos-pm-1",  # MODIS MCD64A1 burned area
+    "aqua",  # MODIS MCD64A1 burned area
     "landsat-8",  # Forest Landscape Integrity, used by BII
 ]
 
