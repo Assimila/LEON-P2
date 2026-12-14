@@ -253,14 +253,17 @@ def copy_collection_thumbnail(collection_id: str) -> None:
     shutil.copy2(src, out_path)
 
 
-def check_cog(path: Path) -> None:
+def check_cog(path: Path, verbose: bool = True) -> bool:
+    """Return True if the file is a valid COG."""
     is_valid, errors, warnings = cog_validate(path, quiet=True)
-    if not is_valid:
-        print(f"NOT A VALID COG: {path}")
-    for error in errors:
-        print(f"> ERROR: {error}")
-    for warning in warnings:
-        print(f"> WARNING: {warning}")
+    if verbose:
+        if not is_valid:
+            print(f"NOT A VALID COG: {path}")
+        for error in errors:
+            print(f"> ERROR: {error}")
+        for warning in warnings:
+            print(f"> WARNING: {warning}")
+    return is_valid
 
 
 def build_item(
@@ -298,6 +301,9 @@ def build_item(
     item.common_metadata.end_datetime = end
 
     (asset,) = item.assets.values()
+    if check_cog(tile.path) and asset.media_type == pystac.MediaType.GEOTIFF:
+        asset.media_type = pystac.MediaType.COG
+
     bands = asset.extra_fields["bands"]
     if len(bands) != len(band_names):
         raise ValueError(
@@ -409,7 +415,6 @@ def build_collection(
 
     for tile in tiles:
         print(f"processing {tile.path}")
-        check_cog(tile.path)
         item = build_item(
             tile,
             band_names=band_names,
