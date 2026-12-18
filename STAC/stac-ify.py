@@ -451,6 +451,12 @@ def write_prr_collection(collection: pystac.Collection) -> None:
         raise ValueError(f"{collection.id} has no self href")
     prr = collection.clone()
     utils.osc_ext.downgrade_osc_schema(prr)
+
+    # The PRR does not preserve STAC hierarchy.
+    # Ensure that we have project attribution in the keywords.
+    if "LEON Pilot 2" not in prr.keywords:
+        prr.keywords.append("LEON Pilot 2")
+
     prr.save_object(
         include_self_link=False,
         dest_href=str(Path(self_href).with_name("collection.PRR.json")),
